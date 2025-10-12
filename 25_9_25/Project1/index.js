@@ -1,43 +1,62 @@
-'use strict';
+const express = require('express');
+const port = 8080;
+const app = express();
+const users1 = require('./MOCK_DATA.json');
+const f = require('fs');
 
-var $TypeError = require('es-errors/type');
-var inspect = require('object-inspect');
-var getSideChannelList = require('side-channel-list');
-var getSideChannelMap = require('side-channel-map');
-var getSideChannelWeakMap = require('side-channel-weakmap');
+const path = require('path');
+const filePath = path.join(__dirname,'MOCK_DATA.json');
 
-var makeChannel = getSideChannelWeakMap || getSideChannelMap || getSideChannelList;
+app.get('/',(req,res)=>{
+    res.send("hello from everyone");
+});
 
-/** @type {import('.')} */
-module.exports = function getSideChannel() {
-	/** @typedef {ReturnType<typeof getSideChannel>} Channel */
+//get all data
+app.get('/users1',(req,res)=>{
+    res.json(users1);
+});
 
-	/** @type {Channel | undefined} */ var $channelData;
+//to store data 
+app.use(express.json());
+app.use(express.urlencoded({extended:false}));
 
-	/** @type {Channel} */
-	var channel = {
-		assert: function (key) {
-			if (!channel.has(key)) {
-				throw new $TypeError('Side channel does not contain ' + inspect(key));
-			}
-		},
-		'delete': function (key) {
-			return !!$channelData && $channelData['delete'](key);
-		},
-		get: function (key) {
-			return $channelData && $channelData.get(key);
-		},
-		has: function (key) {
-			return !!$channelData && $channelData.has(key);
-		},
-		set: function (key, value) {
-			if (!$channelData) {
-				$channelData = makeChannel();
-			}
+app.post('/adduser',(req,res)=>{
+    const data = req.body;
+    console.log("data"+data.email);
+    users1.push({id:users1.length+1, ...data});
+    f.writeFile('./MOCK_DATA.json',JSON.stringify(users1),(err)=>{
+        console.log(err);
+    });
+    return res.json("data added");
+});
 
-			$channelData.set(key, value);
-		}
-	};
-	// @ts-expect-error TODO: figure out why this is erroring
-	return channel;
-};
+app.put('/updateUser/:id',(req,res)=>{
+    const id =Number(req.params.id);
+    const userIndex = users1.findIndex(user=>user.id===id);
+     const data = req.body;
+
+    if(userIndex === -1){
+        res.status(404).send("Data not found");
+    }else{
+        users1[userIndex] = {...users1[userIndex], ...data};
+
+        f.writeFile('./MOCK_DATA.json',JSON.stringify(users1),(err)=>{
+            if(err){
+                console.log(err);
+                return res.status(500).send("Error writing data");
+            }
+            return res.status(200).json("data updated");
+        });
+        
+    }
+
+});
+
+app.get('/aboutus',(req,res)=>{
+    const filePath = path.join(__dirname, 'aboutUS.html');
+    res.sendFile(filePath);
+});
+
+app.listen(port,()=>{
+    console.log("Server started on http://localhost:8080")
+});
